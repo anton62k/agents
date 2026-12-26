@@ -8,7 +8,6 @@
   necessary. Extra IDs, locks, and preliminary reads require a concrete invariant.
 - Give a repeated transformation one owner. Replace difficult conditional spreads
   or ternaries with a clear `if` and a named function.
-- Agree on new dependencies, architectural layers, and tools before adding them.
 - Always use braces for control flow and put the body on separate lines. Separate
   methods, declarations, and semantic blocks with blank lines.
 - Preserve the idioms of the selected stack. Do not add an abstraction without a
@@ -20,3 +19,46 @@
   as a sequence of understandable actions without opening their implementations.
   A technical word such as `claim` does not replace a domain operation name; the
   possibility of refusal should be clear from the name and result.
+
+## Architecture before code
+
+- Agree on the modules, their responsibilities, public APIs, and boundaries before
+  writing code for a new system or a structural change. A small change inside an
+  agreed structure does not need a new round.
+- Build one sample module first and show it to the user. Extend its structure and
+  style to the other modules only after the user accepts it.
+- Existing code is not automatically a sample to copy. Follow the accepted
+  principles and the agreed sample module.
+
+## Existing solutions before own code
+
+- Before writing infrastructure code such as checks, CI gates, generators, scripts,
+  or wrappers, look first at what the tools already in use can do, then at mature
+  libraries and tools.
+- Write your own only when they do not fit, and record the reason next to the code
+  or in the change description.
+
+## Key choices
+
+- The user chooses libraries, tools, architectural layers, and architectural
+  approaches. Research the options, show their consequences, and recommend one.
+- Do not settle such a choice silently in a brief, a configuration, or code. If it
+  is unclear whether a choice is key, ask.
+
+## Files and module layout
+
+- Give each file one responsibility. Do not keep entities of different levels side
+  by side in one folder.
+
+## Project defaults
+
+These apply unless the project explicitly decides otherwise.
+
+- Check module boundaries with an existing tool in CI. Keep any existing violations
+  in a baseline that may only shrink.
+- Set linter limits: 200 lines per file, 40 lines and 4 parameters per function,
+  complexity 10, and nesting depth 3. Do not limit function length in test files.
+- Treat an exceeded limit as a signal to look for a second responsibility, not as a
+  reason to split code mechanically. Show total code size without limiting it.
+- Where behavior is documented, treat the documentation as the specification: change
+  the documentation and the code in the same change.

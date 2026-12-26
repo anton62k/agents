@@ -3,9 +3,9 @@
 - The coordinator records the objective, boundaries, shared context, and current
   decisions. An architect owns one task and worktree, its contracts, integration,
   and acceptance.
-- Give an implementer a narrow prompt: objective, write scope, relevant rules, one
-  example, acceptance criteria, and checks. The full conversation history is not
-  necessary.
+- Give an implementer a narrow prompt: objective, write scope, the applicable rules
+  written out rather than only linked, one example, acceptance criteria, and checks.
+  The full conversation history is not necessary.
 - Give an architect the complete current decision summary and known constraints.
   Mark conflicting old examples explicitly as obsolete.
 - Let the implementer finish autonomously. Review after completion unless there is
@@ -35,3 +35,17 @@
   when one exists, components and responsibilities, data flow, configuration and
   contracts, required checks, and open decisions. Start with a high-level proposal;
   do not treat legacy code as the standard automatically.
+
+## Carry the principles into the code
+
+- At the start of a task, load the applicable guidelines and note which sections apply.
+- Include in every implementer and reviewer brief: "Do not reinvent: what can the
+  existing tools already do?"
+- Ask the reviewer to check the change against the listed principles and to report
+  violations, including own code that duplicates a tool's built-in capability.
+- At acceptance, also check the structure and the amount of added code, and whether
+  an existing tool or a simpler design would do.
+- Enforce by machine what a machine can check, such as linter rules and module
+  boundaries. Leave the rest to review.
+- At the end, report which principles did not fit or were missing, and handle them
+  through `workflow/learning.md`.

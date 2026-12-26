@@ -15,6 +15,8 @@ precedence. Load the project development rules whenever a Git worktree is used.
   `$HOME/.worktree/.profiles/<project>/<repo>/sandbox.toml`. Like the registry,
   it is machine state and is not versioned. Generated env, Compose, logs, PIDs,
   and lifecycle state belong under `$HOME/.worktree/.sandbox/<project>/<repo>/<task>`.
+- A local profile is a convenience for the sandbox. The project's tests must also
+  launch without it, from a clean clone of the repository.
 - Never add project profiles, launchers, fixtures, or scripts to `$HOME/.agents`.
   When a local profile is insufficient, discuss a repository-local workflow.
 - Use a repository-local workflow only when the repository already has one or
