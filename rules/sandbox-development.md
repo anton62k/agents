@@ -7,7 +7,7 @@ precedence. Load the project development rules whenever a Git worktree is used.
 ## Use the central workflow
 
 - Use `$HOME/.local/bin/worktree-sandbox` by default. It provides `plan`,
-  `create`, `up`, `exec`, `verify`, `status`, `stop`, and `remove` without adding
+  `create`, `up`, `exec`, `verify`, `status`, `restart`, `stop`, and `remove` without adding
   infrastructure files to the repository.
 - Start with `worktree-sandbox plan <worktree>` and inspect the detected runtime,
   services, commands, profile, ports, and readiness path before creation.
@@ -63,7 +63,8 @@ precedence. Load the project development rules whenever a Git worktree is used.
 
 ## Manage runtime and secrets
 
-- Derive Node.js and pnpm from repository declarations and reuse versioned
+- Derive Node.js and npm or pnpm from repository declarations, or pin them in the
+  local profile when the repository does not declare them, and reuse versioned
   central templates. Templates contain toolchains only: no source, dependencies,
   secrets, database data, or task state.
 - Prefer safe, deterministic profile values. Generated `sandbox.env` is mode
