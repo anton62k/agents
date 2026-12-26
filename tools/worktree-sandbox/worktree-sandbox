@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import argparse
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import datetime, timezone
 import fcntl
 import hashlib
@@ -18,6 +20,7 @@ import sys
 import tempfile
 import time
 import tomllib
+from typing import IO
 import urllib.request
 
 
@@ -284,14 +287,42 @@ def registry_path(plan: dict) -> Path:
     return REGISTRY_ROOT / plan["project"] / plan["repo"] / f"{plan['task']}.json"
 
 
+def refers_to(path: Path, handle: IO[str]) -> bool:
+    try:
+        return os.path.samestat(path.stat(), os.fstat(handle.fileno()))
+    except FileNotFoundError:
+        return False
+
+
+@contextmanager
+def registry_lock(record_path: Path) -> Iterator[None]:
+    lock_path = record_path.with_suffix(record_path.suffix + ".lock")
+
+    while True:
+        with lock_path.open("a+") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+
+            if not refers_to(lock_path, lock):
+                continue
+
+            try:
+                yield
+            finally:
+                lock_path.unlink(missing_ok=True)
+
+            return
+
+
 def sync_registry(plan: dict, status: str | None = None) -> None:
     path = registry_path(plan)
     if not path.exists():
         return
     path.parent.mkdir(parents=True, exist_ok=True)
-    lock_path = path.with_suffix(path.suffix + ".lock")
-    with lock_path.open("a+") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+
+    with registry_lock(path):
+        if not path.exists():
+            return
+
         try:
             record = json.loads(path.read_text())
         except (OSError, json.JSONDecodeError) as exc:

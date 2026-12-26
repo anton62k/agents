@@ -6,12 +6,17 @@ from importlib.util import module_from_spec, spec_from_loader
 import io
 import json
 from pathlib import Path
+import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
 
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tests"))
+from registry_sync_contract import RegistrySyncContract
+
 LOADER = SourceFileLoader("codegraph_manager", str(ROOT / "tools/codegraph-manager/codegraph-manager"))
 MANAGER = module_from_spec(spec_from_loader(LOADER.name, LOADER))
 LOADER.exec_module(MANAGER)
@@ -59,3 +64,24 @@ class AgyCodeGraphTest(unittest.TestCase):
                 additions = [call.args[0] for call in run.call_args_list if call.args[0][0] == "agy"]
                 expected = [] if configured else [["agy", "mcp", "add", "codegraph", "codegraph", "serve", "--mcp"]]
                 self.assertEqual(additions, expected)
+
+
+class CodeGraphRegistryTest(RegistrySyncContract, unittest.TestCase):
+    section = "codegraph"
+    tool_error = MANAGER.ManagerError
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.worktree = self.home / ".worktree/demo/app/task"
+        (self.worktree / ".codegraph").mkdir(parents=True)
+        self.replace_in(MANAGER, "HOME", self.home)
+        self.replace_in(MANAGER, "REGISTRY_ROOT", self.registry)
+        self.replace_in(MANAGER, "terminate_mcp_processes", lambda root: None)
+        self.replace_in(MANAGER, "run", self.successful_run)
+
+    def successful_run(self, args: list[str], **options: object) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess(args, 0, stdout="test\n")
+
+    def mark_removed(self) -> None:
+        with contextlib.redirect_stdout(io.StringIO()):
+            MANAGER.remove(self.worktree)

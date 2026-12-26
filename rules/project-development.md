@@ -113,6 +113,11 @@ $HOME/.worktree/
   appear recently worked on.
 - Write records atomically and coordinate concurrent updates to the same record
   with a per-record lock covering read/modify/write and archive transitions.
+  The lock is an exclusive `flock` on `<task>.json.lock` next to the record.
+  After acquiring it, confirm that the path still refers to the locked file and
+  retry otherwise; then re-read the record and stop if it is gone.
+  Whoever takes the lock removes the file before releasing it; no lock file for
+  the task may remain after archiving.
   Different task records can be updated independently.
 - The registry is an inventory, not proof that deletion is safe. Reconcile it
   with Git's worktree list, filesystem state, and current PR/merge state before
