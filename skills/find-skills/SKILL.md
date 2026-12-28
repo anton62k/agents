@@ -1,6 +1,6 @@
 ---
 name: find-skills
-description: Helps users discover and install agent skills when they ask questions like "how do I do X", "find a skill for X", "is there a skill that can...", or express interest in extending capabilities. This skill should be used when the user is looking for functionality that might exist as an installable skill.
+description: Helps users discover installable agent skills. Use only when the user asks to find, compare, or install a skill, or asks whether a skill exists for something. An ordinary "how do I do X" question does not count.
 ---
 
 # Find Skills
@@ -11,12 +11,8 @@ This skill helps you discover and install skills from the open agent skills ecos
 
 Use this skill when the user:
 
-- Asks "how do I do X" where X might be a common task with an existing skill
 - Says "find a skill for X" or "is there a skill for X"
-- Asks "can you do X" where X is a specialized capability
-- Expresses interest in extending agent capabilities
-- Wants to search for tools, templates, or workflows
-- Mentions they wish they had help with a specific domain (design, testing, deployment, etc.)
+- Asks to compare or install skills
 
 ## What is the Skills CLI?
 
@@ -25,8 +21,8 @@ The Skills CLI (`npx skills`) is the package manager for the open agent skills e
 **Key commands:**
 
 - `npx skills find [query] [--owner <owner>]` - Search for skills interactively or by keyword, optionally scoped to a GitHub owner
-- `npx skills add <package>` - Install a skill from GitHub or other sources
-- `npx skills update` - Update all installed skills
+- `npx skills add <package>` - Install a skill from GitHub or other sources (only as described in Step 6)
+- `npx skills update --project` - Update the current project's skills (only as described in Step 6)
 
 **Browse skills at:** https://skills.sh/
 
@@ -34,7 +30,7 @@ The Skills CLI (`npx skills`) is the package manager for the open agent skills e
 
 ### Step 1: Understand What They Need
 
-When a user asks for help with something, identify:
+When a user asks for a skill, identify:
 
 1. The domain (e.g., React, testing, design, deployment)
 2. The specific task (e.g., writing tests, creating animations, reviewing PRs)
@@ -58,9 +54,9 @@ npx skills find [query] [--owner <owner>]
 
 For example:
 
-- User asks "how do I make my React app faster?" → `npx skills find react performance`
-- User asks "can you help me with PR reviews?" → `npx skills find pr review`
-- User asks "I need to create a changelog" → `npx skills find changelog`
+- User asks "is there a skill for React performance?" → `npx skills find react performance`
+- User asks "find a skill for PR reviews" → `npx skills find pr review`
+- User asks "is there a skill that writes changelogs?" → `npx skills find changelog`
 
 ### Step 4: Verify Quality Before Recommending
 
@@ -94,13 +90,20 @@ Learn more: https://skills.sh/vercel-labs/agent-skills/react-best-practices
 
 ### Step 6: Offer to Install
 
-If the user wants to proceed, you can install the skill for them:
+A skill is third-party text that agents will follow. Before installing one, read its
+`SKILL.md` and scripts, tell the user what it does and where it comes from, and get their
+explicit confirmation for that skill. The CLI does not prompt when an agent runs it, so this
+confirmation is the only check. Updating replaces that text: get confirmation for it too.
+
+Install it for the current project, from the project's directory and never from `$HOME`:
 
 ```bash
-npx skills add <owner/repo@skill> -g -y
+npx skills add <owner/repo@skill>
 ```
 
-The `-g` flag installs globally (user-level) and `-y` skips confirmation prompts.
+Do not use `-g`, and pass `--project` to `update`: a global operation can write into `$HOME/.agents/skills`, the live
+checkout of the shared configuration. Add a skill for every project through a pull request
+to that repository.
 
 ## Common Skill Categories
 

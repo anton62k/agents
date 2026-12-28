@@ -57,7 +57,9 @@ grep -q 'EXISTING_ONLY.*local-rule.md' "$test_root/adopt.out"
 printf 'CASE installation without CodeGraph\n'
 no_mcp_home="$test_root/no-mcp-home"
 copy_candidate "$no_mcp_home/.agents"
-PATH="/usr/local/bin:/usr/bin:/bin" \
+mkdir "$no_mcp_home/bin"
+ln -s "$(python3 -c 'import sys; print(sys.executable)')" "$no_mcp_home/bin/python3"
+HOME="$no_mcp_home" PATH="$no_mcp_home/bin" \
   "$no_mcp_home/.agents/bin/agents" \
   --root "$no_mcp_home/.agents" --home "$no_mcp_home" install --skip-skills \
   >"$test_root/no-mcp.out"

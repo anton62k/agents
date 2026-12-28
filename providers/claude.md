@@ -2,7 +2,7 @@
 
 Use this guide only when the user explicitly requests Claude and the current
 session is running under a different provider. In a Claude Code session, use
-the native `Task` tool / Claude subagents instead.
+the native `Agent` tool / Claude subagents instead.
 
 ## Headless invocation
 
@@ -20,6 +20,6 @@ read-only review, prefer read/search tools and do not grant Edit or Write.
 
 ## Native delegation
 
-When Claude Code is the active session, use the `Task` tool (the built-in
+When Claude Code is the active session, use the `Agent` tool (the built-in
 subagent tool) for bounded independent work. Wait for completion and pass the
 child's result back accurately.

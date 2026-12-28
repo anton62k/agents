@@ -77,7 +77,7 @@ def identity(root: Path) -> tuple[str, str, str]:
     marker = (HOME / ".worktree").parts
     if parts[: len(marker)] == marker and len(parts) >= len(marker) + 3:
         relative = parts[len(marker):]
-        return relative[0], relative[-2], relative[-1]
+        return relative[0], "/".join(relative[1:-1]), relative[-1]
     try:
         relative = root.relative_to(HOME)
         project = relative.parts[0]
@@ -90,15 +90,21 @@ def load_package(root: Path) -> dict:
     package_file = root / "package.json"
     if not package_file.exists():
         return {}
-    return json.loads(package_file.read_text())
+    try:
+        return json.loads(package_file.read_text())
+    except json.JSONDecodeError as exc:
+        raise SandboxError(f"Invalid package file: {package_file}: {exc}") from exc
 
 
 def load_profile(project: str, repo: str) -> tuple[Path, dict]:
     profile_path = PROFILE_ROOT / project / repo / "sandbox.toml"
     if not profile_path.exists():
         return profile_path, {}
-    with profile_path.open("rb") as handle:
-        return profile_path, tomllib.load(handle)
+    try:
+        with profile_path.open("rb") as handle:
+            return profile_path, tomllib.load(handle)
+    except tomllib.TOMLDecodeError as exc:
+        raise SandboxError(f"Invalid sandbox profile: {profile_path}: {exc}") from exc
 
 
 def detect_package_manager(root: Path, package: dict, runtime_config: dict) -> tuple[str, str]:
@@ -125,7 +131,7 @@ def infer_plan(root: Path) -> dict:
     }
     node_file = root / ".nvmrc"
     runtime_config = profile.get("runtime", {})
-    node_version = str(runtime_config.get("node", node_file.read_text().strip() if node_file.exists() else "22"))
+    node_version = str(runtime_config.get("node", node_file.read_text().strip() if node_file.exists() else "24"))
     manager, manager_version = detect_package_manager(root, package, runtime_config)
     install_command = "npm ci" if manager == "npm" else "pnpm install --frozen-lockfile"
 
@@ -666,6 +672,15 @@ def print_plan(plan: dict) -> None:
     print(f"Readiness: {plan['application']['readiness']} on {plan['application']['port']}")
 
 
+def failure_message(error: Exception) -> str:
+    captured = (getattr(error, "stderr", None) or "").strip()
+
+    if captured:
+        return f"{error} {captured}"
+
+    return str(error)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(prog="worktree-sandbox")
     parser.add_argument("command", choices=("plan", "create", "up", "restart", "exec", "verify", "status", "stop", "remove"))
@@ -711,6 +726,6 @@ def main() -> int:
 if __name__ == "__main__":
     try:
         raise SystemExit(main())
-    except SandboxError as error:
-        print(f"worktree-sandbox: {error}", file=sys.stderr)
+    except (SandboxError, subprocess.CalledProcessError) as error:
+        print(f"worktree-sandbox: {failure_message(error)}", file=sys.stderr)
         raise SystemExit(1)

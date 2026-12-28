@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import contextlib
 from importlib.machinery import SourceFileLoader
 from importlib.util import module_from_spec, spec_from_loader
+import io
 import json
 import os
 from pathlib import Path
@@ -22,32 +24,135 @@ sys.path.insert(0, str(ROOT / "tests"))
 from registry_sync_contract import RegistrySyncContract
 
 
-def run_plan(home: Path, worktree: Path) -> subprocess.CompletedProcess[str]:
+def run_tool(
+    command: str,
+    home: Path,
+    worktree: Path,
+    path: str = os.environ["PATH"],
+) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        [str(TOOL), "plan", str(worktree)],
+        [str(TOOL), command, str(worktree)],
         text=True,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
-        env={**os.environ, "HOME": str(home)},
+        env={**os.environ, "HOME": str(home), "PATH": path},
     )
 
 
-class WorktreeSandboxPlanTest(unittest.TestCase):
+def create_worktree(home: Path, relative: str) -> Path:
+    worktree = home / ".worktree" / relative
+    worktree.mkdir(parents=True)
+    subprocess.run(["git", "init", "-q", str(worktree)], check=True)
+    return worktree
+
+
+def install_sbx(home: Path, script: str) -> str:
+    sbx = home / "bin/sbx"
+    sbx.parent.mkdir()
+    sbx.write_text(script)
+    sbx.chmod(0o755)
+    return f"{sbx.parent}{os.pathsep}{os.environ['PATH']}"
+
+
+class WorktreeSandboxCommandTest(unittest.TestCase):
     def test_plan_reads_local_profile(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             home = Path(directory).resolve()
-            worktree = home / ".worktree/demo/app/task"
-            worktree.mkdir(parents=True)
-            subprocess.run(["git", "init", "-q", str(worktree)], check=True)
+            worktree = create_worktree(home, "demo/app/task")
             profile = home / ".worktree/.profiles/demo/app/sandbox.toml"
             profile.parent.mkdir(parents=True)
             profile.write_text('[commands]\nverify = "make verify"\n')
 
-            result = run_plan(home, worktree)
+            result = run_tool("plan", home, worktree)
 
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn(f"Profile: {profile}", result.stdout)
         self.assertIn("Verify: make verify", result.stdout)
+
+    def test_reports_a_failing_command_in_one_line(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory).resolve()
+            worktree = create_worktree(home, "demo/app/task")
+            commands = install_sbx(home, "#!/bin/sh\nexit 3\n")
+
+            result = run_tool("remove", home, worktree, commands)
+
+        self.assertEqual(result.returncode, 1)
+        self.assertRegex(result.stderr, r"\Aworktree-sandbox: .*exit status 3\.\n\Z")
+
+    def test_reports_only_the_error_stream_of_a_failing_command(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory).resolve()
+            worktree = create_worktree(home, "demo/app/task")
+            commands = install_sbx(home, "#!/bin/sh\necho private\necho 'daemon is not running' >&2\nexit 3\n")
+
+            result = run_tool("remove", home, worktree, commands)
+
+        self.assertRegex(result.stderr, r"\Aworktree-sandbox: .*exit status 3\. daemon is not running\n\Z")
+        self.assertNotIn("private", result.stdout + result.stderr)
+
+    def test_reports_a_malformed_profile(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory).resolve()
+            worktree = create_worktree(home, "demo/app/task")
+            profile = home / ".worktree/.profiles/demo/app/sandbox.toml"
+            profile.parent.mkdir(parents=True)
+            profile.write_text("[commands\n")
+
+            result = run_tool("plan", home, worktree)
+
+        self.assertRegex(result.stderr, rf"\Aworktree-sandbox: .*{profile}.*\n\Z")
+
+    def test_reports_a_malformed_package_file(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory).resolve()
+            worktree = create_worktree(home, "demo/app/task")
+            package = worktree / "package.json"
+            package.write_text("{")
+
+            result = run_tool("plan", home, worktree)
+
+        self.assertRegex(result.stderr, rf"\Aworktree-sandbox: .*{package}.*\n\Z")
+
+
+class GroupedRepositoryTest(unittest.TestCase):
+    def setUp(self) -> None:
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.home = Path(directory.name).resolve()
+        self.local = self.home / ".worktree"
+        patcher = patch.multiple(
+            SANDBOX,
+            HOME=self.home,
+            PROFILE_ROOT=self.local / ".profiles",
+            STATE_ROOT=self.local / ".sandbox",
+            REGISTRY_ROOT=self.local / ".registry",
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_local_paths_include_the_enclosing_group(self) -> None:
+        profile = self.local / ".profiles/demo/first/app/sandbox.toml"
+        profile.parent.mkdir(parents=True)
+        profile.write_text("")
+
+        plan = SANDBOX.infer_plan(self.local / "demo/first/app/task")
+
+        self.assertEqual(plan["profile"], str(profile))
+        self.assertEqual(plan["state_dir"], str(self.local / ".sandbox/demo/first/app/task"))
+        self.assertEqual(SANDBOX.registry_path(plan), self.local / ".registry/demo/first/app/task.json")
+
+    def test_remove_keeps_the_state_of_the_same_repository_name_in_another_group(self) -> None:
+        first = SANDBOX.infer_plan(self.local / "demo/first/app/task")
+        second = SANDBOX.infer_plan(self.local / "demo/second/app/task")
+        Path(first["state_dir"]).mkdir(parents=True)
+        Path(second["state_dir"]).mkdir(parents=True, exist_ok=True)
+
+        with patch.object(SANDBOX, "sandbox_exists", return_value=False), \
+                contextlib.redirect_stdout(io.StringIO()):
+            SANDBOX.remove(first)
+
+        self.assertTrue(Path(second["state_dir"]).exists())
 
 
 class SandboxProfileTest(unittest.TestCase):
@@ -66,6 +171,10 @@ class SandboxProfileTest(unittest.TestCase):
     def plan(self, profile):
         with patch.object(SANDBOX, "load_profile", return_value=(self.profile, profile)):
             return SANDBOX.infer_plan(self.root)
+
+    def test_default_node_version(self):
+        (self.root / ".nvmrc").unlink()
+        self.assertEqual(self.plan({})["runtime"]["node"], "24")
 
     def test_npm_lock_keeps_locked_install_and_npm_commands(self):
         (self.root / "package-lock.json").write_text("{}")

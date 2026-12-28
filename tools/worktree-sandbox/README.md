@@ -19,12 +19,14 @@ worktree-sandbox remove /path/to/worktree
 
 Local profiles live at `$HOME/.worktree/.profiles/<project>/<repo>/sandbox.toml`
 and are not versioned. Generated env, Compose, logs, and lifecycle state live at
-`$HOME/.worktree/.sandbox/<project>/<repo>/<task>`.
+`$HOME/.worktree/.sandbox/<project>/<repo>/<task>`. For a worktree at
+`$HOME/.worktree/<project>/<group>/<repo>/<task>`, `<repo>` in these paths and in
+the registry includes the group: `<project>/<group>/<repo>`.
 
 The profile can define resources, PostgreSQL and Redis, setup/migration/build/
 start/verify commands, application port and readiness, and safe environment
 values. Without a profile the tool derives what it can from `.nvmrc`,
-`package.json`, and the lockfile.
+`package.json`, and the lockfile. The default Node.js version is 24.
 
 ```toml
 [runtime]

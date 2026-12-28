@@ -28,11 +28,10 @@ precedence over these preferences.
 
 ## Where the rules come from
 
-The initial set was extracted from explicitly accepted rules
-and subsequent review. Approval of a local implementation does not
-imply approval of a universal pattern. Propose new generalizations to the user
-before accepting them.
+The rules come from the user's explicit decisions and reviews. Approval of a local
+implementation does not imply approval of a universal pattern. Propose new
+generalizations to the user before accepting them.
 
-Git contains the change history. Unaccepted ideas live in `proposals/`. Raw
-feedback, logs, and task cards remain in `$HOME/.prompts`; they do not become
-mandatory execution context.
+Git contains the change history. Unaccepted ideas live in `proposals/` once committed;
+earlier drafts stay outside this repository. Raw feedback, logs, and task cards remain
+in `$HOME/.prompts`; they do not become mandatory execution context.

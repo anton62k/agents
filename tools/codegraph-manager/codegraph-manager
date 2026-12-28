@@ -65,7 +65,7 @@ def identity(root: Path) -> tuple[str, str, str] | None:
     if parts[:len(marker)] != marker or len(parts) < len(marker) + 3:
         return None
     relative = parts[len(marker):]
-    return relative[0], relative[-2], relative[-1]
+    return relative[0], "/".join(relative[1:-1]), relative[-1]
 
 
 def registry_path(root: Path) -> Path | None:
@@ -139,21 +139,42 @@ def codegraph_version() -> str:
     return result.stdout.strip() if result.returncode == 0 else "unknown"
 
 
-def ensure_global_ignore() -> None:
-    GLOBAL_IGNORE.parent.mkdir(parents=True, exist_ok=True)
-    existing = GLOBAL_IGNORE.read_text() if GLOBAL_IGNORE.exists() else ""
-    lines = existing.splitlines()
-    if ".codegraph/" not in {line.strip() for line in lines}:
-        separator = "" if not existing or existing.endswith("\n") else "\n"
-        with GLOBAL_IGNORE.open("a") as handle:
-            handle.write(f"{separator}.codegraph/\n")
+def git_config(*args: str) -> str:
     # A linked worktree mounted into a sandbox may have a .git file whose host
     # administration path is intentionally unavailable. Global configuration does
     # not need repository discovery, so run it from HOME instead of the caller's cwd.
-    run(
-        ["git", "config", "--global", "core.excludesFile", str(GLOBAL_IGNORE)],
-        cwd=HOME,
-    )
+    return output(["git", "config", *args], cwd=HOME)
+
+
+def ignore_codegraph_in(excludes: Path) -> None:
+    excludes.parent.mkdir(parents=True, exist_ok=True)
+    existing = excludes.read_text() if excludes.exists() else ""
+    lines = existing.splitlines()
+    if ".codegraph/" not in {line.strip() for line in lines}:
+        separator = "" if not existing or existing.endswith("\n") else "\n"
+        with excludes.open("a") as handle:
+            handle.write(f"{separator}.codegraph/\n")
+
+
+def update_excludes(excludes: Path) -> None:
+    try:
+        ignore_codegraph_in(excludes)
+    except OSError as exc:
+        raise ManagerError(f"Cannot update Git excludes file: {excludes}: {exc.strerror}") from exc
+
+
+def ensure_global_ignore() -> Path:
+    # Without --global: that option skips $HOME/.config/git/config when .gitconfig exists.
+    configured = git_config("--type=path", "--default", "", "--get", "core.excludesFile")
+
+    if configured:
+        excludes = HOME / configured
+        update_excludes(excludes)
+        return excludes
+
+    update_excludes(GLOBAL_IGNORE)
+    git_config("--global", "core.excludesFile", str(GLOBAL_IGNORE))
+    return GLOBAL_IGNORE
 
 
 def is_initialized(root: Path) -> bool:
@@ -313,7 +334,7 @@ def agy_configured() -> bool:
 
 
 def bootstrap() -> None:
-    ensure_global_ignore()
+    excludes = ensure_global_ignore()
     run(["codegraph", "telemetry", "off"])
     codex = agent_configured("codex", ["mcp", "get", "codegraph"])
     claude = agent_configured("claude", ["mcp", "get", "codegraph"])
@@ -339,12 +360,21 @@ def bootstrap() -> None:
         run(["agy", "mcp", "add", "codegraph", "codegraph", "serve", "--mcp"])
         agy = agy_configured()
     print(f"CodeGraph {codegraph_version()}")
-    print(f"Git excludes: {GLOBAL_IGNORE}")
+    print(f"Git excludes: {excludes}")
     print(f"Codex MCP: {'configured' if codex else 'missing'}")
     print(f"Claude MCP: {'configured' if claude else 'missing'}")
     print(f"OpenCode MCP: {'configured' if opencode else 'missing'}")
     print(f"Grok MCP: {'configured' if grok else 'missing'}")
     print(f"Antigravity CLI MCP: {'configured' if agy else 'missing'}")
+
+
+def failure_message(error: Exception) -> str:
+    captured = (getattr(error, "stderr", None) or "").strip()
+
+    if captured:
+        return f"{error} {captured}"
+
+    return str(error)
 
 
 def main() -> int:
@@ -370,6 +400,6 @@ def main() -> int:
 if __name__ == "__main__":
     try:
         raise SystemExit(main())
-    except ManagerError as error:
-        print(f"codegraph-manager: {error}", file=sys.stderr)
+    except (ManagerError, subprocess.CalledProcessError) as error:
+        print(f"codegraph-manager: {failure_message(error)}", file=sys.stderr)
         raise SystemExit(1)

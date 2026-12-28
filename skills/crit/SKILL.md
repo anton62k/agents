@@ -79,12 +79,12 @@ For each unresolved comment:
 1. Understand what the comment asks for
 2. If it contains a suggestion block, apply that specific change
 3. Revise the referenced file (plan or code file from the diff)
-4. Reply with what you did: `crit comment --reply-to <id> --author 'Codex' '<what you did>'` (reply bodies support markdown)
+4. Reply with what you did: `crit comment --reply-to <id> --author '<your agent name>' '<what you did>'` (reply bodies support markdown)
 5. **Do not pass `--resolve`.** Resolving is the reviewer's call. Only add `--resolve` if the user explicitly asks.
 
 Editing the plan file triggers Crit's live reload — the user sees changes in the browser immediately.
 
-<important if="you are revising in plan mode">
+<important if="you are Codex revising in plan mode">
 Re-emit the revised plan inside `<proposed_plan>...</proposed_plan>` so Crit can review the new version.
 </important>
 
@@ -96,7 +96,7 @@ Use `--json` for a single bulk call instead of one invocation per comment:
 echo '[
   {"reply_to": "c_a1b2c3", "body": "Fixed"},
   {"reply_to": "c_d4e5f6", "body": "Refactored as suggested"}
-]' | crit comment --json --author 'Codex'
+]' | crit comment --json --author '<your agent name>'
 ```
 
 ## Step 5: Signal completion and start next round
@@ -113,7 +113,9 @@ Tell the user: **"Changes applied. Review the diff in your browser and click Fin
 
 ## Sharing
 
-If the user asks for a URL, a shareable link, or to share the review:
+If the user asks for the link or URL, give the local one that `crit` printed.
+
+`crit share` uploads the files and their review comments to an external service. Run it only when the user explicitly asks to upload or share outside this machine, and name the files and the service first:
 
 ```bash
 crit share <file>

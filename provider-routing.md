@@ -10,7 +10,7 @@ Delegate through the session's native subagent mechanism so the child inherits
 the correct provider context and its result returns to the current session:
 
 - Codex session: use Codex subagents.
-- Claude Code session: use the `Task` tool / Claude subagents.
+- Claude Code session: use the `Agent` tool / Claude subagents.
 - Grok session: use `spawn_subagent` / Grok subagents.
 
 Do not start a second CLI process for the same provider just to delegate.

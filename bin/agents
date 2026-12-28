@@ -48,6 +48,7 @@ def run(
     cwd: Path | None = None,
     capture: bool = False,
     check: bool = True,
+    env: dict[str, str] | None = None,
 ) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         args,
@@ -56,6 +57,7 @@ def run(
         stdout=subprocess.PIPE if capture else None,
         stderr=subprocess.PIPE if capture else None,
         check=check,
+        env=env,
     )
 
 
@@ -185,12 +187,23 @@ def install_links(
         target.symlink_to(source)
 
 
-def bootstrap_mcp(root: Path) -> None:
+def bootstrap_environment(home: Path) -> dict[str, str]:
+    environment = dict(os.environ)
+    selects_another_home = home != Path.home().resolve()
+
+    if selects_another_home:
+        environment["HOME"] = str(home)
+        environment.pop("XDG_CONFIG_HOME", None)
+
+    return environment
+
+
+def bootstrap_mcp(root: Path, home: Path) -> None:
     if shutil.which("codegraph") is None:
         print("SKIP     CodeGraph MCP bootstrap: codegraph is not installed")
         return
     manager = root / "tools/codegraph-manager/codegraph-manager"
-    run([str(manager), "bootstrap"])
+    run([str(manager), "bootstrap"], env=bootstrap_environment(home))
 
 
 def iter_repository_files(root: Path) -> Iterable[Path]:
@@ -326,7 +339,7 @@ def command_update(root: Path, home: Path, *, skip_mcp: bool) -> None:
     command_check(root)
     install_links(root, home, dry_run=False, include_skills=True)
     if not skip_mcp:
-        bootstrap_mcp(root)
+        bootstrap_mcp(root, home)
     command_doctor(root, home)
 
 
@@ -421,11 +434,11 @@ def main() -> int:
             include_skills=not args.skip_skills,
         )
         if not dry_run and not args.skip_mcp:
-            bootstrap_mcp(root)
+            bootstrap_mcp(root, home)
     elif args.command == "update":
         command_update(root, home, skip_mcp=args.skip_mcp)
     elif args.command == "plan-adopt":
-        command_plan_adopt(root, args.path.expanduser().resolve())
+        command_plan_adopt(root, args.path.expanduser().absolute())
     return 0
 
 

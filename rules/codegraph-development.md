@@ -83,7 +83,8 @@ precedence. Generated indexes are local development infrastructure.
 
 ## Local storage and privacy
 
-- `$HOME/.config/git/ignore` contains `.codegraph/` and is configured as
-  Git's global excludes file. Do not add `.codegraph` files to commits.
+- `codegraph-manager` keeps `.codegraph/` in the excludes file set in Git's
+  `core.excludesFile`, or sets `$HOME/.config/git/ignore` when there is none. Do not
+  change an existing setting. Do not add `.codegraph` files to commits.
 - CodeGraph telemetry is disabled. Do not enable it without the user's explicit
   request.

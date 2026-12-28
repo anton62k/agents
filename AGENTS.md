@@ -41,8 +41,11 @@ branch as deployed configuration.
 - Do not add content tied to one project: profiles, launchers, fixtures, scripts,
   rules, or examples. Keep it in the project repository or in local state such as
   `$HOME/.worktree/.profiles`. `bin/agents check` rejects a `projects/` directory.
-- Put unaccepted generalizations under `guidelines/proposals/`. Promote them only
-  after user acceptance and keep project-specific decisions in the project repo.
+- Do not name private projects, their repositories, or their commits in files, commit
+  messages, or pull request text. This repository is public.
+- Put unaccepted generalizations under `guidelines/proposals/`, never as uncommitted
+  files in the live checkout. Promote them only after user acceptance and keep
+  project-specific decisions in the project repo.
 - Keep `behavior.md` small and route to detailed files only when their topic applies.
 - Use `$HOME` in prose and code for user-specific paths. Do not commit a concrete
   home directory.
@@ -50,6 +53,8 @@ branch as deployed configuration.
 ## Validation
 
 - Run `bin/agents check` before commit.
-- Run `python3 -m unittest discover -s tests -v` after changing installation tools.
+- Run `python3 -m unittest discover -s tests -v` after changing any tool.
+- Run `tests/integration_sandbox.sh` in CI or a disposable container after changing the
+  installer. The `check` workflow runs all three on every pull request.
 - Inspect the final diff for secrets, generated state, broken links, and accidental
   non-English content.

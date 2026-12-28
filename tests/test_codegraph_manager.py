@@ -6,6 +6,7 @@ from importlib.util import module_from_spec, spec_from_loader
 import io
 import json
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -17,7 +18,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tests"))
 from registry_sync_contract import RegistrySyncContract
 
-LOADER = SourceFileLoader("codegraph_manager", str(ROOT / "tools/codegraph-manager/codegraph-manager"))
+TOOL = ROOT / "tools/codegraph-manager/codegraph-manager"
+LOADER = SourceFileLoader("codegraph_manager", str(TOOL))
 MANAGER = module_from_spec(spec_from_loader(LOADER.name, LOADER))
 LOADER.exec_module(MANAGER)
 
@@ -66,6 +68,85 @@ class AgyCodeGraphTest(unittest.TestCase):
                 self.assertEqual(additions, expected)
 
 
+class BootstrapTest(unittest.TestCase):
+    def setUp(self) -> None:
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.home = Path(directory.name).resolve()
+        self.commands = self.home / "bin"
+        self.commands.mkdir()
+        (self.commands / "git").symlink_to(shutil.which("git"))
+        self.install_codegraph("#!/bin/sh\n")
+
+    def install_codegraph(self, script: str) -> None:
+        codegraph = self.commands / "codegraph"
+        codegraph.write_text(script)
+        codegraph.chmod(0o755)
+
+    def bootstrap(self) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            [sys.executable, str(TOOL), "bootstrap"],
+            text=True,
+            capture_output=True,
+            env={"HOME": str(self.home), "PATH": str(self.commands)},
+        )
+
+    def test_adds_the_rule_to_the_configured_excludes_file(self) -> None:
+        settings = self.home / ".gitconfig"
+        settings.write_text("[core]\n\texcludesFile = ~/my-ignore\n")
+        excludes = self.home / "my-ignore"
+        excludes.write_text("*.swp\n")
+
+        result = self.bootstrap()
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(excludes.read_text(), "*.swp\n.codegraph/\n")
+        self.assertEqual(settings.read_text(), "[core]\n\texcludesFile = ~/my-ignore\n")
+        self.assertIn(f"Git excludes: {excludes}\n", result.stdout)
+
+    def test_honours_an_excludes_file_from_the_secondary_git_config(self) -> None:
+        (self.home / ".gitconfig").write_text("[user]\n\tname = Example\n")
+        secondary = self.home / ".config/git/config"
+        secondary.parent.mkdir(parents=True)
+        secondary.write_text("[core]\n\texcludesFile = ~/my-ignore\n")
+
+        result = self.bootstrap()
+
+        self.assertIn(f"Git excludes: {self.home / 'my-ignore'}\n", result.stdout)
+
+    def test_configures_the_default_excludes_file_when_none_is_set(self) -> None:
+        result = self.bootstrap()
+
+        excludes = self.home / ".config/git/ignore"
+        self.assertEqual(excludes.read_text(), ".codegraph/\n")
+        self.assertIn(f"excludesFile = {excludes}\n", (self.home / ".gitconfig").read_text())
+        self.assertIn(f"Git excludes: {excludes}\n", result.stdout)
+
+    def test_reports_a_failing_command_in_one_line(self) -> None:
+        self.install_codegraph("#!/bin/sh\nexit 3\n")
+
+        result = self.bootstrap()
+
+        self.assertEqual(result.returncode, 1)
+        self.assertRegex(result.stderr, r"\Acodegraph-manager: .*exit status 3\.\n\Z")
+
+    def test_reports_the_captured_cause_of_a_failure(self) -> None:
+        (self.home / ".gitconfig").write_text("[core\n")
+
+        result = self.bootstrap()
+
+        self.assertRegex(result.stderr, r"\Acodegraph-manager: .*exit status 128\. .*bad config line 1")
+
+    def test_reports_an_unusable_excludes_file(self) -> None:
+        excludes = self.home / "my-ignore"
+        excludes.mkdir()
+        (self.home / ".gitconfig").write_text("[core]\n\texcludesFile = ~/my-ignore\n")
+
+        result = self.bootstrap()
+
+        self.assertRegex(result.stderr, rf"\Acodegraph-manager: .*{excludes}.*\n\Z")
+
+
 class CodeGraphRegistryTest(RegistrySyncContract, unittest.TestCase):
     section = "codegraph"
     tool_error = MANAGER.ManagerError
@@ -85,3 +166,12 @@ class CodeGraphRegistryTest(RegistrySyncContract, unittest.TestCase):
     def mark_removed(self) -> None:
         with contextlib.redirect_stdout(io.StringIO()):
             MANAGER.remove(self.worktree)
+
+    def test_grouped_repository_has_its_own_record(self) -> None:
+        worktrees = self.home / ".worktree/demo"
+
+        first = MANAGER.registry_path(worktrees / "first/app/task")
+        second = MANAGER.registry_path(worktrees / "second/app/task")
+
+        self.assertEqual(first, self.registry / "demo/first/app/task.json")
+        self.assertEqual(second, self.registry / "demo/second/app/task.json")

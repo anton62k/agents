@@ -9,7 +9,8 @@ personal principle:
    into a global norm.
 3. Propose the exact file and wording. A rule stated explicitly by the user may be
    recorded immediately when requested; keep the agent's own generalization in
-   `proposals/` until the user accepts it.
+   `proposals/` until the user accepts it. Keep an uncommitted draft outside the live
+   `$HOME/.agents` checkout: it blocks updates there.
 4. If it conflicts with an existing rule, show the difference instead of silently
    rewriting the accepted rule.
 5. After acceptance, remove duplicate wording, add links when needed, check affected

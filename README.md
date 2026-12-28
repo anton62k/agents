@@ -15,11 +15,15 @@ behavior.md          Small global router loaded by every provider
 rules/               Worktrees, saved prompts, CodeGraph, sandboxes, and VS Code review
 guidelines/          Accepted engineering preferences and pending proposals
 providers/           Cross-provider invocation guidance
-skills/              Portable user-authored skills
+skills/              Portable skills linked into every provider
 tools/               Local lifecycle utilities
 install/links.toml   Paths managed by the installer
 bin/agents           Installation, validation, status, and update command
 ```
+
+The `crit*` skills are adapted from [crit](https://github.com/tomasz-tomczyk/crit),
+`find-skills` from [vercel-labs/skills](https://github.com/vercel-labs/skills), and
+`typesafe-ai` from TypeSafe AI. Each keeps its MIT license next to it.
 
 Runtime state does not belong here. Prompts, worktree registries, backups, caches,
 sessions, authentication, trust state, CodeGraph indexes, and secrets stay outside
