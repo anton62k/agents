@@ -29,10 +29,12 @@ REQUIRED_PATHS = (
     "rules/saved-prompts.md",
     "rules/codegraph-development.md",
     "rules/sandbox-development.md",
+    "rules/vscode-review.md",
     "guidelines/README.md",
     "install/links.toml",
     "tools/codegraph-manager/codegraph-manager",
     "tools/worktree-sandbox/worktree-sandbox",
+    "tools/vscode-review/vscode-review",
 )
 
 
@@ -230,7 +232,7 @@ def check_repository(root: Path) -> list[str]:
         errors.append("projects/: keep project-specific profiles, scripts, and fixtures out of this repository")
     for path in iter_repository_files(root):
         relative = path.relative_to(root)
-        if path.suffix in TEXT_SUFFIXES or path.name in {"agents", "codegraph-manager", "worktree-sandbox"}:
+        if path.suffix in TEXT_SUFFIXES or path.name in {"agents", "codegraph-manager", "vscode-review", "worktree-sandbox"}:
             try:
                 text = path.read_text()
             except UnicodeDecodeError:
@@ -255,6 +257,7 @@ def check_repository(root: Path) -> list[str]:
     for relative in (
         "bin/agents",
         "tools/codegraph-manager/codegraph-manager",
+        "tools/vscode-review/vscode-review",
         "tools/worktree-sandbox/worktree-sandbox",
     ):
         path = root / relative

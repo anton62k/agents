@@ -1,0 +1,178 @@
+#!/usr/bin/env python3
+"""Human code review in a browser VS Code (code-server) with Review Relay.
+
+Prints the browser link for a folder and runs the extension's bundled
+review-relay CLI against that folder's open window. Under code-server the
+extension registers its session as the external https://HOST/proxy/PORT/ URL,
+and the CLI's discovery accepts only loopback endpoints, so it skips such
+sessions; this tool finds the session itself and passes the loopback endpoint.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+from pathlib import Path
+import platform
+import re
+import subprocess
+import sys
+import tempfile
+from urllib.parse import quote
+from urllib.request import ProxyHandler, build_opener
+
+
+CONFIG = Path.home() / ".config/code-server/config.yaml"
+SESSIONS = Path(tempfile.gettempdir()) / "vscode-review-relay/sessions"
+EXTENSIONS = Path.home() / ".local/share/code-server/extensions"
+ARCHITECTURES = {"x86_64": "amd64", "amd64": "amd64", "aarch64": "arm64", "arm64": "arm64"}
+SESSION_PORT = re.compile(r"(?:/proxy/|^http://127\.0\.0\.1:)(\d+)/?$")
+EXTENSION_VERSION = re.compile(r"^statiolake\.vscode-review-relay-(\d+(?:\.\d+)*)-")
+
+
+class ReviewError(RuntimeError):
+    pass
+
+
+def bind_target(config: Path) -> str:
+    try:
+        text = config.read_text()
+    except OSError as error:
+        raise ReviewError(f"code-server is not configured: {error}") from error
+
+    match = re.search(r"^(socket|bind-addr):\s*(\S+)\s*$", text, re.M)
+    if not match:
+        raise ReviewError(f"no bind-addr or socket in {config}")
+
+    return ("unix:" if match[1] == "socket" else "http://") + match[2]
+
+
+def base_url(serve: dict, target: str) -> str:
+    for host, site in serve.get("Web", {}).items():
+        proxy = site.get("Handlers", {}).get("/", {}).get("Proxy", "")
+        if proxy.rstrip("/") == target:
+            name, _, port = host.rpartition(":")
+            return f"https://{name}" + ("" if port == "443" else f":{port}")
+
+    raise ReviewError(f"tailscale serve does not publish code-server ({target})")
+
+
+def folder_url(base: str, folder: Path) -> str:
+    return f"{base}/?folder={quote(str(folder))}"
+
+
+def read_serve_status() -> dict:
+    try:
+        command = ["tailscale", "serve", "status", "--json"]
+        status = subprocess.run(command, check=True, capture_output=True, text=True)
+    except subprocess.CalledProcessError as error:
+        raise ReviewError(f"tailscale serve status failed: {error.stderr.strip()}") from error
+
+    return json.loads(status.stdout)
+
+
+def print_link(folder: Path) -> None:
+    print(folder_url(base_url(read_serve_status(), bind_target(CONFIG)), folder))
+
+
+def window_candidates(folder: Path, sessions: Path) -> list[str]:
+    candidates = []
+    for path in sessions.glob("*.json"):
+        try:
+            session = json.loads(path.read_text())
+            port = SESSION_PORT.search(session["endpoint"])
+            roots = [root for root in session["workspaceFolders"] if folder.is_relative_to(Path(root).resolve())]
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+
+        if port and roots:
+            depth = max(len(root) for root in roots)
+            candidates.append((depth, str(session.get("createdAt", "")), f"http://127.0.0.1:{port[1]}"))
+
+    return [endpoint for _, _, endpoint in sorted(candidates, reverse=True)]
+
+
+def is_alive(endpoint: str) -> bool:
+    try:
+        with build_opener(ProxyHandler({})).open(endpoint + "/health", timeout=3) as response:
+            return json.load(response).get("ok") is True
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
+def find_endpoint(folder: Path, sessions: Path = SESSIONS) -> str:
+    # Closed windows leave their session files behind.
+    for endpoint in window_candidates(folder, sessions):
+        if is_alive(endpoint):
+            return endpoint
+
+    raise ReviewError(f"no review window is open for {folder}; ask the user to open its link")
+
+
+def platform_dir() -> str:
+    arch = ARCHITECTURES.get(platform.machine().lower())
+    if arch is None:
+        raise ReviewError(f"Review Relay has no CLI for {platform.machine()}")
+
+    return f"{sys.platform}-{arch}"
+
+
+def find_cli(extensions: Path = EXTENSIONS) -> Path:
+    found = []
+    for path in extensions.glob(f"statiolake.vscode-review-relay-*/bin/{platform_dir()}/review-relay"):
+        version = EXTENSION_VERSION.match(path.parents[2].name)
+        if version:
+            found.append((tuple(int(part) for part in version[1].split(".")), path))
+
+    if not found:
+        raise ReviewError(f"Review Relay CLI not found in {extensions}; is the extension installed?")
+
+    return max(found)[1]
+
+
+def run_relay(folder: Path, args: list[str]) -> None:
+    endpoint = find_endpoint(folder)
+    cli = str(find_cli())
+    os.execv(cli, [cli, "--endpoint", endpoint, *args])
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("-C", dest="folder", default=".", help="reviewed folder (default: current)")
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("link", help="print the browser link for the folder")
+    commands.add_parser("relay", add_help=False, help="run review-relay ARGS against the folder's window")
+    return parser
+
+
+def parse_arguments(argv: list[str] | None) -> argparse.Namespace:
+    parser = build_parser()
+    args, relay_args = parser.parse_known_args(argv)
+    if args.command == "link" and relay_args:
+        parser.error(f"unrecognized arguments: {' '.join(relay_args)}")
+
+    args.relay_args = relay_args
+    return args
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = parse_arguments(argv)
+    folder = Path(args.folder).resolve()
+    try:
+        if not folder.is_dir():
+            raise ReviewError(f"not a directory: {folder}")
+
+        if args.command == "link":
+            print_link(folder)
+        else:
+            run_relay(folder, args.relay_args)
+    except (ReviewError, OSError, ValueError) as error:
+        print(f"vscode-review: {error}", file=sys.stderr)
+        return 1
+
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

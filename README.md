@@ -12,7 +12,7 @@ applies.
 
 ```text
 behavior.md          Small global router loaded by every provider
-rules/               Worktrees, saved prompts, CodeGraph, and sandbox lifecycle
+rules/               Worktrees, saved prompts, CodeGraph, sandboxes, and VS Code review
 guidelines/          Accepted engineering preferences and pending proposals
 providers/           Cross-provider invocation guidance
 skills/              Portable user-authored skills

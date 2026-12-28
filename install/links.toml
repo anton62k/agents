@@ -33,6 +33,11 @@ name = "worktree sandbox manager"
 source = "tools/worktree-sandbox/worktree-sandbox"
 target = "~/.local/bin/worktree-sandbox"
 
+[[links]]
+name = "VS Code review client"
+source = "tools/vscode-review/vscode-review"
+target = "~/.local/bin/vscode-review"
+
 [[skill_targets]]
 provider = "Claude Code"
 directory = "~/.claude/skills"

@@ -41,6 +41,11 @@ The local store is `$HOME/.prompts`; users can identify tasks by description
 without providing a path. Load these rules only for saved tasks and handoffs,
 not for every ordinary use of the word "prompt".
 
+## Human review in VS Code
+
+When the user asks to open code for their review in VS Code, or to fetch or answer
+their review comments there, load `$HOME/.agents/rules/vscode-review.md`.
+
 ## Code intelligence
 
 When working in a source-code repository, answering structural code questions,
