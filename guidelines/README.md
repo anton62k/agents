@@ -18,6 +18,7 @@ mistakes.
   [business requirements](workflow/business-requirements.md).
 - For system analysis and ADR/SPEC work:
   [system analysis](workflow/system-analysis.md).
+- For UI/UX design work: [Figma-first design](workflow/figma-first.md).
 
 Do not load every section by default. Project rules belong in that project's
 `AGENTS.md`, `REVIEW.md`, and `VERIFICATION.md`; do not promote project decisions

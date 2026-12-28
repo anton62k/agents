@@ -97,3 +97,10 @@ When gathering business requirements or organizing project documentation, load
 `$HOME/.agents/guidelines/workflow/business-requirements.md`.
 When preparing system analysis, ADR or SPEC, load
 `$HOME/.agents/guidelines/workflow/system-analysis.md`.
+
+## Interface design
+
+Before designing a user interface, changing its screens, states, or behavior, or
+planning its implementation, load `$HOME/.agents/guidelines/workflow/figma-first.md`.
+Do not load it for terminal interfaces or for small fixes such as a typo or a shifted
+margin.
