@@ -8,6 +8,7 @@ mistakes.
 
 - For implementation and review: [general code principles](principles/code.md).
 - For behavior changes and tests: [testing](principles/testing.md).
+- For choosing the stack of a new project: [default stack](stacks/default-stack.md).
 - For NestJS/CQRS/Prisma work: [the stack profile](stacks/nestjs-prisma.md).
 - For delegation: [team workflow](workflow/delegation.md).
 - For dependency incompatibilities and revisiting workarounds after upgrades:

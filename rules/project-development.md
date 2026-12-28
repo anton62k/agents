@@ -51,8 +51,8 @@ identity, repository layout, setup commands, and more specific conventions.
   original checkout's local default branch with checkout/pull is unnecessary.
 - If the remote/default branch is ambiguous or fetching fails, explain the
   obstacle and resolve it before proceeding; do not silently use a stale base.
-- Use one task branch and worktree per affected repository. Continuing a task
-  does not reset, rebase, or otherwise update its branch automatically.
+- Use one task branch and worktree per affected repository. Continuing a task never
+  resets its branch; updates follow the freshness rules below.
 - Preserve the original checkout and other tasks. Do not automatically stash,
   reset, move uncommitted changes, overwrite an existing path, or remove another
   worktree to resolve a naming collision.
@@ -61,6 +61,16 @@ identity, repository layout, setup commands, and more specific conventions.
 - For a worktree containing supported source code, follow the CodeGraph rules
   after creation and before structural exploration. Do not copy another
   checkout's index.
+
+## Keep branches fresh
+
+- Check how far the task branch is behind its base at the start of each work session,
+  before review, and before opening a pull request. Fetch the remote first.
+- Update the branch when it is behind and the update is safe: the worktree has no
+  unsaved work at risk, nobody else works on the branch, and there are no conflicts in
+  meaning. Rerun the affected checks. Otherwise report the gap and ask.
+- When a merge changes what other branches depend on, such as test launch, shared
+  configuration, or folder layout, name the branches that need an update.
 
 ## Copy ignored files and install dependencies
 

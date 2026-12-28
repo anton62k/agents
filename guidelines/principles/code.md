@@ -22,6 +22,9 @@
 
 ## Architecture before code
 
+- Before code for a new system or a structural change, show the user the architecture as
+  a compact text of about a hundred lines: modules, responsibilities, public API,
+  boundaries, data, and flows. Do not show code or a long document instead.
 - Agree on the modules, their responsibilities, public APIs, and boundaries before
   writing code for a new system or a structural change. A small change inside an
   agreed structure does not need a new round.
@@ -40,10 +43,12 @@
 
 ## Key choices
 
-- The user chooses libraries, tools, architectural layers, and architectural
-  approaches. Research the options, show their consequences, and recommend one.
+- The user chooses libraries, tools, architectural layers and approaches, releases, and
+  public behavior. Research the options, show their consequences, and recommend one.
 - Do not settle such a choice silently in a brief, a configuration, or code. If it
   is unclear whether a choice is key, ask.
+- Decide internal details within the accepted architecture yourself, such as which module
+  owns what, internal names, and layout. Report such a decision in one line.
 
 ## Files and module layout
 
